@@ -121,6 +121,56 @@ export async function adminSetUserPassword(
 }
 
 /**
+ * Clears a user's two-factor enrollment, for someone who has lost the
+ * authenticator they set up. Deleting a verified factor also ends their open
+ * sessions, so the next sign-in needs only their password.
+ */
+export async function adminDisableMfa(
+  _prev: UsersState,
+  formData: FormData,
+): Promise<UsersState> {
+  const acting = await requireCapability("manage_users");
+  const userId = z.string().uuid().parse(formData.get("userId"));
+
+  if (userId === acting.id) {
+    return {
+      error: "Manage your own two-factor authentication on your profile page.",
+    };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.auth.admin.mfa.listFactors({ userId });
+  if (error) return { error: error.message };
+
+  const factors = data?.factors ?? [];
+  if (factors.length === 0) {
+    return { error: "This user does not have two-factor authentication set up." };
+  }
+
+  // Unverified leftovers go too, so a fresh enrollment cannot hit the limit.
+  for (const factor of factors) {
+    const { error: deleteError } = await admin.auth.admin.mfa.deleteFactor({
+      id: factor.id,
+      userId,
+    });
+    if (deleteError) return { error: deleteError.message };
+  }
+
+  await notify([userId], {
+    title: "Two-factor authentication was switched off",
+    body: "Administration removed the authenticator on your account, so your next sign-in needs only your password. You can set it up again from your profile.",
+    link: "/portal/profile",
+  });
+
+  revalidatePath(`/admin/users/${userId}`);
+  return {
+    error: null,
+    success:
+      "Two-factor authentication is off. They can sign in with their password and enroll again.",
+  };
+}
+
+/**
  * Resends the invitation email to a user who has not accepted it yet.
  * Re-inviting a still-pending user issues a fresh link and email; a user who
  * has already accepted is reported back so the admin uses a reset instead.

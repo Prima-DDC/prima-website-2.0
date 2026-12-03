@@ -405,6 +405,18 @@ Documents approved before this change keep the figure stored with them: `getLeav
 
 Verified: tsc, ESLint (0 warnings) and clean builds in both repos. 17 arithmetic checks on the counting itself, with the expected values derived independently, covering the week boundaries, a span across the year end, spans across both the European and US daylight saving changes, and a whole leap February. Then 16 end-to-end checks against a production build of each repo, submitting real leave and excuse-duty requests through the rendered form and the real server action: Monday to Friday stores 5 days, Monday to the following Monday stores 6 and not 8, a Saturday start, a Sunday end and a weekend resumption date are each refused for both request types, and only the valid submissions reach the database.
 
+## Phase 28 (2026-12-03): Admins can switch off a user's two-factor authentication (DONE)
+
+A user who lost the authenticator they enrolled was locked out with no way back: the sign-in demanded a code, and the only control for clearing the factor sat behind that sign-in on their own profile. The user detail page at `/admin/users/[id]` now carries a "Two-factor authentication" card beside the manual password reset.
+
+- `getMfaEnabled` in `src/features/users/queries.ts` reads the user's factors through the admin API. It returns `null` when the list cannot be read, and the card then says the status is unavailable rather than claiming two-factor authentication is off.
+- `adminDisableMfa` in `src/features/users/actions.ts` is gated on the `manage_users` capability and deletes every factor on the account, unverified leftovers included, so a later enrollment cannot hit the factor limit. Deleting a verified factor also ends the user's open sessions.
+- The acting admin cannot target themselves: that path points at their own profile, where the existing control lives, and the card is not rendered on their own page.
+- The user is notified, and the card reports when there was nothing to switch off.
+- The card shows the current state, and the switch is withdrawn once the account has no factor left.
+
+Verified: tsc, ESLint (0 warnings) and clean builds in both repos, then 17 end-to-end checks against a production build of each, driving real admin sessions and the real server action. The probe enrolls a genuine TOTP factor (computing its own codes) so there is something real to remove: the enrollment verifies, sign-in demands a second factor beforehand, the card reports it as enabled, switching it off clears every factor, the user then signs in with their password alone with no second factor demanded, the user is notified, the card falls back to "Not set up" with the switch withdrawn, a forged self-target is refused, staff are redirected away from the page, and a staff member posting a forged payload cannot clear an admin's authenticator.
+
 ## Remaining manual steps (need account access)
 
 1. Push to GitHub and import into Vercel; set env vars (see README) and deploy.

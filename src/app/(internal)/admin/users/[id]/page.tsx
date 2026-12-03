@@ -8,8 +8,10 @@ import {
   toStaffProfile,
 } from "@/features/profile/types";
 import { getRoles } from "@/features/roles/queries";
+import { AdminMfaCard } from "@/features/users/AdminMfaCard";
 import { AdminPasswordForm } from "@/features/users/AdminPasswordForm";
 import { AdminUserForm } from "@/features/users/AdminUserForm";
+import { getMfaEnabled } from "@/features/users/queries";
 import { UserRowActions } from "@/features/users/UserRowActions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -31,6 +33,8 @@ export default async function AdminUserPage({
   if (!row) notFound();
   const roles = await getRoles();
   const profile = toStaffProfile(row);
+  const mfaEnabled =
+    profile.id === acting.id ? null : await getMfaEnabled(profile.id);
   const displayName =
     [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
     profile.fullName ||
@@ -67,11 +71,16 @@ export default async function AdminUserPage({
       </div>
 
       {profile.id !== acting.id ? (
-        <div className="mt-6">
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <AdminPasswordForm
             userId={profile.id}
             name={displayName}
             email={profile.email}
+          />
+          <AdminMfaCard
+            userId={profile.id}
+            name={displayName}
+            enabled={mfaEnabled}
           />
         </div>
       ) : null}
