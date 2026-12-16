@@ -1,10 +1,19 @@
 import { ArrowLeft, PencilLine } from "lucide-react";
-import { requireCapability } from "@/features/capabilities/service";
+import { hasCapability, requireCapability } from "@/features/capabilities/service";
+import { PaymentControl } from "@/features/accounting/PaymentControl";
+import {
+  collectedAmount,
+  outstandingAmount,
+  type PaymentStatus,
+} from "@/features/accounting/payments";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApprovalTrail } from "@/features/ops/ApprovalTrail";
 import {
   DOC_CONFIG,
+  MONEY_DOC_TYPES,
+  documentTotal,
+  formatMoney,
   nextStage,
   type DocStatus,
   type DocType,
@@ -24,7 +33,7 @@ export default async function AdminOpsDocumentPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireCapability("manage_documents");
+  const acting = await requireCapability("manage_documents");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
 
@@ -32,7 +41,7 @@ export default async function AdminOpsDocumentPage({
   const { data: doc } = await supabase
     .from("ops_documents")
     .select(
-      "id, doc_type, doc_number, data, status, review_comment, pdf_path, created_at, profiles:submitted_by (full_name, email)",
+      "id, doc_type, doc_number, data, status, payment_status, amount_paid, paid_at, payment_ref, review_comment, pdf_path, created_at, profiles:submitted_by (full_name, email)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -42,6 +51,10 @@ export default async function AdminOpsDocumentPage({
     full_name: string | null;
     email: string;
   } | null;
+
+  const docType = doc.doc_type as DocType;
+  const isMoney = MONEY_DOC_TYPES.includes(docType);
+  const canAccount = isMoney && (await hasCapability(acting.roles, "manage_accounting"));
 
   const [approvals, stages, { data: events }] = await Promise.all([
     getApprovals(id),
@@ -114,6 +127,24 @@ export default async function AdminOpsDocumentPage({
         />
       </div>
 
+      {canAccount && doc.status !== "approved" ? (
+        <p className="mt-6 rounded-lg border border-line bg-mist/50 px-5 py-4 text-sm text-slate-body">
+          Payment can be recorded once this document is approved.
+        </p>
+      ) : null}
+
+      {canAccount && doc.status === "approved" ? (
+        <PaymentCard
+          docId={doc.id}
+          docType={docType}
+          data={doc.data as Record<string, unknown>}
+          paymentStatus={doc.payment_status as PaymentStatus}
+          amountPaid={Number(doc.amount_paid ?? 0)}
+          paidAt={doc.paid_at}
+          paymentRef={doc.payment_ref}
+        />
+      ) : null}
+
       {doc.status === "submitted" && stage ? (
         <div className="mt-6">
           <ReviewForm
@@ -130,6 +161,86 @@ export default async function AdminOpsDocumentPage({
         </h2>
         <EventTimeline events={timeline} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Payment state on the document itself, so an invoice can be settled from the
+ * record rather than only from the accounting register. A part payment shows
+ * what is still owed against the document total.
+ */
+function PaymentCard({
+  docId,
+  docType,
+  data,
+  paymentStatus,
+  amountPaid,
+  paidAt,
+  paymentRef,
+}: {
+  docId: string;
+  docType: DocType;
+  data: Record<string, unknown>;
+  paymentStatus: PaymentStatus;
+  amountPaid: number;
+  paidAt: string | null;
+  paymentRef: string | null;
+}) {
+  const total = documentTotal(docType, data) ?? 0;
+  const currency = String(data.currency ?? "GHS");
+  const received = collectedAmount(paymentStatus, total, amountPaid);
+  const owed = outstandingAmount(paymentStatus, total, amountPaid);
+
+  return (
+    <div className="mt-6 rounded-lg border border-line bg-white p-7">
+      <h2 className="mb-5 text-sm font-semibold uppercase tracking-wider text-slate-body">
+        Payment
+      </h2>
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+        <Figure label="Total" value={formatMoney(total, currency)} />
+        <Figure label="Received" value={formatMoney(received, currency)} />
+        <Figure
+          label="Outstanding"
+          value={formatMoney(owed, currency)}
+          tone={owed > 0 ? "owed" : "clear"}
+        />
+      </div>
+      {paidAt ? (
+        <p className="mb-4 text-xs text-slate-body">
+          {paymentStatus === "paid" ? "Settled in full on " : "Last payment recorded on "}
+          {paidAt.slice(0, 10)}
+          {paymentRef ? `, reference ${paymentRef}` : ""}.
+        </p>
+      ) : null}
+      <PaymentControl
+        docId={docId}
+        status={paymentStatus}
+        amountPaid={received}
+        currency={currency}
+        reference={paymentRef}
+      />
+    </div>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  tone = "plain",
+}: {
+  label: string;
+  value: string;
+  tone?: "plain" | "owed" | "clear";
+}) {
+  const colour =
+    tone === "owed" ? "text-red-700" : tone === "clear" ? "text-brand-dark" : "text-navy";
+  return (
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-body">
+        {label}
+      </p>
+      <p className={`mt-1 font-serif text-xl font-bold ${colour}`}>{value}</p>
     </div>
   );
 }

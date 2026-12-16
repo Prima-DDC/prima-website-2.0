@@ -18,6 +18,7 @@ import {
   type DocType,
 } from "@/features/ops/config";
 import { LEAVE_BALANCE_TYPES } from "@/features/ops/stages";
+import { collectedAmount, outstandingAmount } from "@/features/accounting/payments";
 
 /* ------------------------------------------------------------------ dates */
 
@@ -56,6 +57,9 @@ export interface MoneyDoc {
   createdAt: string;
   currency: string;
   amount: number;
+  /** Received so far, and what is still owed on it. */
+  collected: number;
+  outstanding: number;
   data: Record<string, unknown>;
   submittedBy: string;
 }
@@ -66,6 +70,7 @@ interface DocRow {
   doc_number: string;
   status: string;
   payment_status: string;
+  amount_paid: string | number | null;
   paid_at: string | null;
   created_at: string;
   data: Record<string, unknown>;
@@ -77,7 +82,9 @@ async function allDocuments(): Promise<DocRow[]> {
   const db = createSupabaseAdminClient();
   const { data } = await db
     .from("ops_documents")
-    .select("id, doc_type, doc_number, status, payment_status, paid_at, created_at, data, submitted_by")
+    .select(
+      "id, doc_type, doc_number, status, payment_status, amount_paid, paid_at, created_at, data, submitted_by",
+    )
     .order("created_at", { ascending: false })
     .limit(5000);
   return (data as DocRow[] | null) ?? [];
@@ -85,6 +92,8 @@ async function allDocuments(): Promise<DocRow[]> {
 
 function toMoneyDoc(d: DocRow): MoneyDoc {
   const docType = d.doc_type as DocType;
+  const amount = documentTotal(docType, d.data) ?? 0;
+  const amountPaid = Number(d.amount_paid ?? 0);
   return {
     id: d.id,
     docType,
@@ -94,7 +103,9 @@ function toMoneyDoc(d: DocRow): MoneyDoc {
     paidAt: d.paid_at,
     createdAt: d.created_at,
     currency: String(d.data?.currency ?? ""),
-    amount: documentTotal(docType, d.data) ?? 0,
+    amount,
+    collected: collectedAmount(d.payment_status, amount, amountPaid),
+    outstanding: outstandingAmount(d.payment_status, amount, amountPaid),
     data: d.data,
     submittedBy: d.submitted_by,
   };
@@ -122,6 +133,11 @@ export interface ReceivableRow {
   docNumber: string;
   client: string;
   currency: string;
+  /** The invoice total. */
+  total: number;
+  /** Paid so far: the full total when settled, the part payment when partial. */
+  received: number;
+  /** Still owed, which is what the ageing and outstanding figures count. */
   amount: number;
   dueDate: string | null;
   daysLate: number;
@@ -153,11 +169,12 @@ export async function getReceivablesKpi(docs?: DocRow[]): Promise<ReceivablesKpi
   const today = new Date().toISOString().slice(0, 10);
   const open = rows.filter((r) => r.status === "approved" && r.paymentStatus !== "paid");
 
-  const sumBy = (list: MoneyDoc[]) => {
+  /** Sums what is still owed, so a part payment lowers the figure. */
+  const sumBy = (list: MoneyDoc[], pick: (d: MoneyDoc) => number) => {
     const map = new Map<string, { currency: string; amount: number; count: number }>();
     for (const r of list) {
       const e = map.get(r.currency) ?? { currency: r.currency, amount: 0, count: 0 };
-      e.amount += r.amount;
+      e.amount += pick(r);
       e.count += 1;
       map.set(r.currency, e);
     }
@@ -171,13 +188,15 @@ export async function getReceivablesKpi(docs?: DocRow[]): Promise<ReceivablesKpi
       docNumber: r.docNumber,
       client: String(r.data.clientName ?? "Unknown client"),
       currency: r.currency,
-      amount: r.amount,
+      total: r.amount,
+      received: r.collected,
+      amount: r.outstanding,
       dueDate: due,
       daysLate: due && due < today ? daysBetween(`${due}T00:00:00Z`) : 0,
     };
   });
 
-  const outstanding = sumBy(open);
+  const outstanding = sumBy(open, (r) => r.outstanding);
   const currency = outstanding[0]?.currency ?? "GHS";
   const inCurrency = detail.filter((r) => r.currency === currency);
 
@@ -192,19 +211,25 @@ export async function getReceivablesKpi(docs?: DocRow[]): Promise<ReceivablesKpi
 
   const year = new Date().getUTCFullYear();
   const collected = rows.filter(
-    (r) => r.paymentStatus === "paid" && r.paidAt && r.paidAt.slice(0, 4) === String(year),
+    (r) => r.collected > 0 && r.paidAt && r.paidAt.slice(0, 4) === String(year),
   );
 
   return {
     outstanding,
-    overdue: sumBy(open.filter((r) => {
-      const due = r.data.dueDate as string | undefined;
-      return Boolean(due && due < today);
-    })),
+    overdue: sumBy(
+      open.filter((r) => {
+        const due = r.data.dueDate as string | undefined;
+        return Boolean(due && due < today);
+      }),
+      (r) => r.outstanding,
+    ),
     ageing,
     currency,
     rows: detail.sort((a, b) => b.daysLate - a.daysLate || b.amount - a.amount),
-    collectedThisYear: sumBy(collected).map((c) => ({ currency: c.currency, amount: c.amount })),
+    collectedThisYear: sumBy(collected, (r) => r.collected).map((c) => ({
+      currency: c.currency,
+      amount: c.amount,
+    })),
   };
 }
 
@@ -408,9 +433,10 @@ export async function getRevenueKpi(
     const created = months.indexOf(d.createdAt.slice(0, 7));
     if (moneyCategory(d.docType) === "receivable") {
       if (created >= 0) invoiced[created] += d.amount;
-      if (d.paymentStatus === "paid" && d.paidAt) {
+      // Part payments count too, placed in the month of the latest payment.
+      if (d.collected > 0 && d.paidAt) {
         const paid = months.indexOf(d.paidAt.slice(0, 7));
-        if (paid >= 0) collected[paid] += d.amount;
+        if (paid >= 0) collected[paid] += d.collected;
       }
     } else if (created >= 0) {
       disbursed[created] += d.amount;

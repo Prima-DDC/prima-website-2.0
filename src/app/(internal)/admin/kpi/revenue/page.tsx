@@ -51,7 +51,7 @@ export default async function RevenueKpiPage({
           {
             label: "Collected, 12 months",
             value: money(kpi.totals.collected),
-            hint: "Marked paid in Accounting",
+            hint: "Payments recorded in Accounting",
           },
           {
             label: "Disbursed, 12 months",
@@ -69,7 +69,7 @@ export default async function RevenueKpiPage({
       <div className="mt-6">
         <ChartCard
           title={`Invoiced, collected and disbursed by month (${kpi.currency})`}
-          subtitle="Approved documents only, placed in the month they were raised; collections sit in the month they were marked paid."
+          subtitle="Approved documents only, placed in the month they were raised; a payment sits in the month it was received, part payments included."
         >
           <ColumnChart
             labels={labels}

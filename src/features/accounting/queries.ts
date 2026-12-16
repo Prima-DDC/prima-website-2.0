@@ -7,6 +7,7 @@ import {
   moneyCategory,
   type DocType,
 } from "@/features/ops/config";
+import { collectedAmount, outstandingAmount, type PaymentStatus } from "./payments";
 
 export interface MoneyRow {
   id: string;
@@ -17,7 +18,10 @@ export interface MoneyRow {
   currency: string;
   amount: number;
   status: string;
-  paymentStatus: string;
+  paymentStatus: PaymentStatus;
+  /** Received so far: the total when fully paid, the part payment otherwise. */
+  collected: number;
+  outstanding: number;
   paidAt: string | null;
   paymentRef: string | null;
   submitter: string;
@@ -39,7 +43,7 @@ export async function getMoneyRows(f: AccountingFilters): Promise<MoneyRow[]> {
   let q = db
     .from("ops_documents")
     .select(
-      "id, doc_type, doc_number, data, status, payment_status, paid_at, payment_ref, created_at, profiles:submitted_by (full_name, email)",
+      "id, doc_type, doc_number, data, status, payment_status, amount_paid, paid_at, payment_ref, created_at, profiles:submitted_by (full_name, email)",
     )
     .in("doc_type", MONEY_DOC_TYPES)
     .order("created_at", { ascending: false })
@@ -60,6 +64,8 @@ export async function getMoneyRows(f: AccountingFilters): Promise<MoneyRow[]> {
       full_name: string | null;
       email: string;
     } | null;
+    const amount = documentTotal(dt, docData) ?? 0;
+    const amountPaid = Number(d.amount_paid ?? 0);
     rows.push({
       id: d.id,
       docNumber: d.doc_number,
@@ -67,9 +73,11 @@ export async function getMoneyRows(f: AccountingFilters): Promise<MoneyRow[]> {
       typeLabel: DOC_CONFIG[dt].title,
       category: moneyCategory(dt),
       currency,
-      amount: documentTotal(dt, docData) ?? 0,
+      amount,
       status: d.status,
-      paymentStatus: d.payment_status,
+      paymentStatus: d.payment_status as PaymentStatus,
+      collected: collectedAmount(d.payment_status, amount, amountPaid),
+      outstanding: outstandingAmount(d.payment_status, amount, amountPaid),
       paidAt: d.paid_at,
       paymentRef: d.payment_ref,
       submitter: submitter?.full_name || submitter?.email || "Unknown",
@@ -109,8 +117,8 @@ export function summarize(
     });
     g.approved += r.amount;
     g.count += 1;
-    if (r.paymentStatus === "paid") g.paid += r.amount;
-    else g.outstanding += r.amount;
+    g.paid += r.collected;
+    g.outstanding += r.outstanding;
   }
   const sort = (b: Record<string, Bucket>) =>
     Object.values(b).sort((a, z) => a.currency.localeCompare(z.currency));
@@ -126,6 +134,8 @@ export function rowsToCsv(rows: MoneyRow[]): string {
     "Submitter",
     "Currency",
     "Amount",
+    "Received",
+    "Outstanding",
     "Status",
     "Payment",
     "Paid on",
@@ -141,6 +151,8 @@ export function rowsToCsv(rows: MoneyRow[]): string {
       r.submitter,
       r.currency,
       r.amount.toFixed(2),
+      r.collected.toFixed(2),
+      r.outstanding.toFixed(2),
       r.status,
       r.paymentStatus,
       r.paidAt ? r.paidAt.slice(0, 10) : "",

@@ -115,7 +115,7 @@ async function receivablesReport(): Promise<KpiReport> {
     metric: "receivables",
     title: "Receivables",
     intro:
-      "Approved invoices not yet marked as collected. Ageing is measured against each invoice's payment due date.",
+      "Approved invoices that are not yet settled in full. Part payments are deducted, so the outstanding figure is what is still owed. Ageing is measured against each invoice's payment due date.",
     generatedAt: today(),
     stats: [
       {
@@ -133,7 +133,7 @@ async function receivablesReport(): Promise<KpiReport> {
         value: kpi.collectedThisYear[0]
           ? formatMoney(kpi.collectedThisYear[0].amount, kpi.collectedThisYear[0].currency)
           : "0",
-        hint: "Marked paid in Accounting",
+        hint: "Payments recorded in Accounting",
       },
     ],
     tables: [
@@ -144,10 +144,12 @@ async function receivablesReport(): Promise<KpiReport> {
       },
       {
         heading: "Open invoices",
-        columns: ["Invoice", "Client", "Amount", "Due", "Age"],
+        columns: ["Invoice", "Client", "Invoiced", "Received", "Outstanding", "Due", "Age"],
         rows: kpi.rows.map((r) => [
           r.docNumber,
           r.client,
+          formatMoney(r.total, r.currency),
+          formatMoney(r.received, r.currency),
           formatMoney(r.amount, r.currency),
           r.dueDate ?? "-",
           r.daysLate > 0 ? `${r.daysLate} day(s) late` : "Not yet due",
@@ -156,7 +158,7 @@ async function receivablesReport(): Promise<KpiReport> {
     ],
     notes:
       kpi.rows.length === 0
-        ? ["Nothing is outstanding: no approved invoice is waiting to be collected."]
+        ? ["Nothing is outstanding: every approved invoice has been settled in full."]
         : [],
   };
 }
@@ -314,7 +316,7 @@ async function revenueReport(currency?: string): Promise<KpiReport> {
       },
     ],
     notes: [
-      "Approved documents only. Invoices sit in the month they were raised; collections sit in the month they were marked paid.",
+      "Approved documents only. Invoices sit in the month they were raised; a payment sits in the month it was received, part payments included.",
       "Invoiced less disbursed is a cash-basis margin. Payroll, tax and overheads are not held in this workspace, so it is not audited profit.",
       ...(kpi.otherCurrencies.length > 0
         ? [`Other currencies recorded: ${kpi.otherCurrencies.join(", ")}. Currencies are never combined.`]

@@ -47,23 +47,25 @@ export default async function AccountingPage({
           <h1 className="text-2xl font-bold text-navy">Accounting</h1>
           <p className="mt-1 text-sm text-slate-body">
             Approved money is reported per currency (currencies never combine).
-            Mark disbursements and invoice collections as paid.
+            Record each document as unpaid, partly paid or fully paid.
           </p>
         </div>
-        <Link
-          href="/admin/accounting/cash"
-          className="inline-flex items-center gap-2 rounded border border-line px-4 py-2 text-sm font-semibold text-navy transition-colors hover:border-brand hover:text-brand"
-        >
-          <Landmark className="h-4 w-4" aria-hidden />
-          Cash position
-        </Link>
-        <Link
-          href={`/admin/accounting/export${exportQs ? `?${exportQs}` : ""}`}
-          className="inline-flex items-center gap-2 rounded border border-line px-4 py-2 text-sm font-semibold text-navy transition-colors hover:border-brand hover:text-brand"
-        >
-          <Download className="h-4 w-4" aria-hidden />
-          Export CSV
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/admin/accounting/cash"
+            className="inline-flex items-center gap-2 rounded border border-line px-4 py-2 text-sm font-semibold text-navy transition-colors hover:border-brand hover:text-brand"
+          >
+            <Landmark className="h-4 w-4" aria-hidden />
+            Cash position
+          </Link>
+          <Link
+            href={`/admin/accounting/export${exportQs ? `?${exportQs}` : ""}`}
+            className="inline-flex items-center gap-2 rounded border border-line px-4 py-2 text-sm font-semibold text-navy transition-colors hover:border-brand hover:text-brand"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            Export CSV
+          </Link>
+        </div>
       </div>
 
       {/* Summary: payables (money out) and receivables (money in) */}
@@ -150,16 +152,24 @@ export default async function AccountingPage({
                     <td className="px-4 py-3">
                       {r.status !== "approved" ? (
                         <span className="text-xs text-slate-body/60">-</span>
-                      ) : r.paymentStatus === "paid" ? (
-                        <div className="flex flex-col gap-1">
-                          <span className="text-xs font-semibold text-brand-dark">
-                            Paid{r.paidAt ? ` ${r.paidAt.slice(0, 10)}` : ""}
-                            {r.paymentRef ? ` (${r.paymentRef})` : ""}
-                          </span>
-                          <PaymentControl docId={r.id} paid />
-                        </div>
                       ) : (
-                        <PaymentControl docId={r.id} paid={false} />
+                        <div className="flex flex-col gap-1.5">
+                          {r.paymentStatus !== "unpaid" ? (
+                            <span className="text-xs font-semibold text-brand-dark">
+                              {r.paymentStatus === "paid"
+                                ? `Paid in full${r.paidAt ? ` ${r.paidAt.slice(0, 10)}` : ""}`
+                                : `${formatMoney(r.collected, r.currency || "GHS")} received, ${formatMoney(r.outstanding, r.currency || "GHS")} owed`}
+                              {r.paymentRef ? ` (${r.paymentRef})` : ""}
+                            </span>
+                          ) : null}
+                          <PaymentControl
+                            docId={r.id}
+                            status={r.paymentStatus}
+                            amountPaid={r.collected}
+                            currency={r.currency || "GHS"}
+                            reference={r.paymentRef}
+                          />
+                        </div>
                       )}
                     </td>
                   </tr>

@@ -16,15 +16,15 @@ export default async function ReceivablesKpiPage() {
       <KpiHeader
         title="Receivables"
         metric="receivables"
-        intro="Approved invoices that have not been marked as collected. Ageing is measured against each invoice's payment due date."
+        intro="Approved invoices that are not yet settled in full. Part payments are deducted, so the outstanding figure is what is still owed."
         action={{ href: "/admin/accounting", label: "Open accounting" }}
       />
 
       {kpi.rows.length === 0 ? (
         <EmptyNote>
-          Nothing is outstanding. This measure counts invoices that are
-          approved and not yet marked as paid, so it fills in as invoices are
-          raised and approved.
+          Nothing is outstanding. This measure counts approved invoices that
+          are not yet settled in full, so it fills in as invoices are raised
+          and approved.
         </EmptyNote>
       ) : (
         <>
@@ -50,7 +50,7 @@ export default async function ReceivablesKpiPage() {
                       kpi.collectedThisYear[0].currency,
                     )
                   : "0",
-                hint: "Marked paid in Accounting",
+                hint: "Payments recorded in Accounting",
               },
               {
                 label: "Oldest overdue",
@@ -63,7 +63,7 @@ export default async function ReceivablesKpiPage() {
           <div className="mt-6">
             <ChartCard
               title={`Ageing of outstanding invoices (${kpi.currency})`}
-              subtitle="How long each unpaid invoice has been past its due date."
+              subtitle="How long each open invoice has been past its due date, counting only what is still owed."
             >
               <ColumnChart
                 labels={kpi.ageing.map((a) => a.label)}
@@ -87,7 +87,9 @@ export default async function ReceivablesKpiPage() {
                 <tr>
                   <th className="px-4 py-3 font-semibold">Invoice</th>
                   <th className="px-4 py-3 font-semibold">Client</th>
-                  <th className="px-4 py-3 font-semibold">Amount</th>
+                  <th className="px-4 py-3 font-semibold">Invoiced</th>
+                  <th className="px-4 py-3 font-semibold">Received</th>
+                  <th className="px-4 py-3 font-semibold">Outstanding</th>
                   <th className="px-4 py-3 font-semibold">Due</th>
                   <th className="px-4 py-3 font-semibold">Age</th>
                 </tr>
@@ -104,7 +106,13 @@ export default async function ReceivablesKpiPage() {
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-slate-body">{r.client}</td>
-                    <td className="px-4 py-3 text-navy">
+                    <td className="px-4 py-3 text-slate-body">
+                      {formatMoney(r.total, r.currency)}
+                    </td>
+                    <td className="px-4 py-3 text-slate-body">
+                      {r.received > 0 ? formatMoney(r.received, r.currency) : "-"}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-navy">
                       {formatMoney(r.amount, r.currency)}
                     </td>
                     <td className="px-4 py-3 text-slate-body">{r.dueDate ?? "-"}</td>

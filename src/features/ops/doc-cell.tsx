@@ -8,6 +8,7 @@ import {
   type DocType,
 } from "./config";
 import type { DocColumnKey } from "./columns";
+import { PAYMENT_LABELS, isPaymentStatus } from "@/features/accounting/payments";
 import { StatusBadge } from "./StatusBadge";
 
 type Person = { full_name: string | null; email: string } | null;
@@ -23,6 +24,7 @@ export interface DocListRow {
   data?: Record<string, unknown> | null;
   review_comment?: string | null;
   payment_status?: string | null;
+  amount_paid?: string | number | null;
   paid_at?: string | null;
   payment_ref?: string | null;
   submitter?: Person;
@@ -31,7 +33,7 @@ export interface DocListRow {
 
 /** Shared select for the list views: every displayable column plus the joins. */
 export const DOC_LIST_SELECT =
-  "id, doc_type, doc_number, status, created_at, updated_at, data, review_comment, payment_status, paid_at, payment_ref, submitter:submitted_by (full_name, email), reviewer:reviewed_by (full_name, email)";
+  "id, doc_type, doc_number, status, created_at, updated_at, data, review_comment, payment_status, amount_paid, paid_at, payment_ref, submitter:submitted_by (full_name, email), reviewer:reviewed_by (full_name, email)";
 
 const personName = (p: Person) => p?.full_name || p?.email || "";
 const dateTime = (v?: string | null) =>
@@ -67,13 +69,15 @@ export function renderDocCell(key: DocColumnKey, doc: DocListRow): ReactNode {
       return personName(doc.reviewer ?? null);
     case "review_comment":
       return doc.review_comment ?? "";
-    case "payment_status":
+    case "payment_status": {
       // Payment tracking only applies to money documents.
-      return isMoney && doc.payment_status
-        ? doc.payment_status === "paid"
-          ? "Paid"
-          : "Unpaid"
-        : "";
+      if (!isMoney || !doc.payment_status) return "";
+      if (!isPaymentStatus(doc.payment_status)) return "Unpaid";
+      const label = PAYMENT_LABELS[doc.payment_status];
+      if (doc.payment_status !== "partial") return label;
+      const paid = formatMoney(Number(doc.amount_paid ?? 0), String(data.currency ?? "GHS"));
+      return `${label} (${paid})`;
+    }
     case "paid_at":
       return isMoney ? dateOnly(doc.paid_at) : "";
     case "payment_ref":

@@ -433,7 +433,7 @@ export function documentTotal(docType: DocType, data: Record<string, unknown>): 
     return items.reduce((sum, item) => sum + item.amount, 0);
   }
   if (docType === "invoice") {
-    const items = data.items as Array<{ quantity: number; unitPrice: number }>;
+    const items = (data.items ?? []) as Array<{ quantity: number; unitPrice: number }>;
     return items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   }
   if (docType === "fund_request") return data.amount as number;
