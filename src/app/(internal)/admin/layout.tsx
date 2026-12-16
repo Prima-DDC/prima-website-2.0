@@ -15,6 +15,7 @@ const NAV_ITEMS: Array<WorkspaceNavItem & { capability?: Capability }> = [
   { href: "/admin/inbox", label: "Inbox", icon: "Inbox", capability: "manage_inbox" },
   { href: "/admin/ops", label: "Approvals", icon: "ClipboardCheck", capability: "manage_documents" },
   { href: "/admin/document-columns", label: "Document Columns", icon: "Columns3", capability: "manage_documents" },
+  { href: "/admin/cases", label: "Investigations", icon: "ClipboardList", capability: "manage_cases" },
   { href: "/admin/accounting", label: "Accounting", icon: "Calculator", capability: "manage_accounting" },
   { href: "/admin/support", label: "Support", icon: "LifeBuoy", capability: "manage_support" },
   { href: "/admin/roles", label: "Roles", icon: "Workflow", capability: "manage_roles" },

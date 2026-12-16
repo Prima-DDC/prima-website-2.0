@@ -417,6 +417,27 @@ A user who lost the authenticator they enrolled was locked out with no way back:
 
 Verified: tsc, ESLint (0 warnings) and clean builds in both repos, then 17 end-to-end checks against a production build of each, driving real admin sessions and the real server action. The probe enrolls a genuine TOTP factor (computing its own codes) so there is something real to remove: the enrollment verifies, sign-in demands a second factor beforehand, the card reports it as enabled, switching it off clears every factor, the user then signs in with their password alone with no second factor demanded, the user is notified, the card falls back to "Not set up" with the switch withdrawn, a forged self-target is refused, staff are redirected away from the page, and a staff member posting a forged payload cannot clear an admin's authenticator.
 
+## Phase 29 (2026-12-16): CEO dashboard, KPI analytics and report downloads (DONE)
+
+The proposed CEO dashboard has six measures: cash position, receivables, investigations, human resources, revenue and management issues. Four of them could be read from records the workspace already held. Two could not, so this phase adds the records as well as the screens.
+
+The administration landing page at `/admin` now shows the six measures to anyone holding the new `view_kpi` capability (CEO by default; an admin holds every capability implicitly), above the existing workload cards. Every other role sees exactly what it saw before. Each tile opens its own analytics page under `/admin/kpi/<measure>`.
+
+New records behind the two measures that had no source:
+
+- `cases` (migration 0020) is the investigations register: client, type, assigned officer, status, opened and due dates, with case numbers issued automatically in a `PRIMA-CS-YEAR-NNNN` series off the existing ops counter. It is managed at `/admin/cases` under the new `manage_cases` capability, granted to Operations, Manager and CEO. Overdue is never stored: it is read from the due date against today, so a case cannot be left sitting in a stale overdue state.
+- `cash_accounts` and `cash_balances` (migration 0021) hold bank balances, which nothing in the workspace could imply. Finance records them at `/admin/accounting/cash` under the existing `manage_accounting` capability, one reading per account per day, where re-entering a day corrects it rather than duplicating it. The dashboard sums the latest reading per account, per currency, and never combines currencies.
+
+The other four measures read existing records: approved invoices and their due dates for receivables, approved money documents by month for revenue, approved leave and excuse duty plus request throughput and support tickets for human resources, and everything open across approvals, overdue cases, support tickets and unread enquiries for management issues.
+
+Charts are plain server-rendered SVG in `src/features/dashboard/charts.tsx`, with no charting dependency and no client JavaScript. Columns, lines, donuts and bar lists follow one set of mark specs, every chart carries a table view, and the colours were run through a colour-blindness and contrast validator rather than picked by eye. Three specific results are worth recording: axis scales always include zero so a month that spent more than it billed is plotted below the line instead of being clipped; axis ticks snap to whole numbers for counts, which otherwise rendered as 0, 1, 1, 2, 2; and axis units are chosen once per axis, which otherwise read 0, 5000, 10K, 15K. The donut rings were ordered so that the wrap-around pair separates too, which ruled out the first two colour sets tried.
+
+Every measure downloads as PDF, Word and Excel from `/admin/kpi/export`. One report model in `src/features/dashboard/report.ts` feeds all three renderers, so the figures in a download always match the screen. Word and Excel use `docx` and `exceljs`; the PDF reuses the `@react-pdf/renderer` setup the document PDFs already use. Each workbook carries a summary sheet plus one sheet per table, with frozen headers and filters.
+
+Honest limits, stated on the screens themselves rather than hidden: attendance means approved absence, because the workspace holds no clock-in records; invoiced less disbursed is a cash-basis margin, not audited profit, because payroll, tax and overheads are not held here; and the figures are Ghana only, since Rwanda is a separate Supabase project.
+
+Verified: tsc, ESLint (0 warnings) and a clean production build, then 88 end-to-end checks against a production build, driving real sign-ins and the real server actions. The probe opens a real overdue case and watches it reach the Investigations and Management issues measures, records real bank balances and watches the total reach the dashboard, checks that staff without the capability are redirected away from every KPI page and cannot download a report, and downloads all eighteen files (six measures by three formats), each of which was then reopened and read back: PDFs parsed for page trees, Word documents unzipped and checked for text and tables, workbooks reopened with their sheets and cells intact. The rendered pages were also screenshotted and inspected, which is how the three scale defects above were found and fixed. Every record the probe created was removed afterwards, confirmed by a sweep.
+
 ## Remaining manual steps (need account access)
 
 1. Push to GitHub and import into Vercel; set env vars (see README) and deploy.

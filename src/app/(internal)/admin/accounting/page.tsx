@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download, Landmark } from "lucide-react";
 import Link from "next/link";
 import { requireCapability } from "@/features/capabilities/service";
 import {
@@ -50,6 +50,13 @@ export default async function AccountingPage({
             Mark disbursements and invoice collections as paid.
           </p>
         </div>
+        <Link
+          href="/admin/accounting/cash"
+          className="inline-flex items-center gap-2 rounded border border-line px-4 py-2 text-sm font-semibold text-navy transition-colors hover:border-brand hover:text-brand"
+        >
+          <Landmark className="h-4 w-4" aria-hidden />
+          Cash position
+        </Link>
         <Link
           href={`/admin/accounting/export${exportQs ? `?${exportQs}` : ""}`}
           className="inline-flex items-center gap-2 rounded border border-line px-4 py-2 text-sm font-semibold text-navy transition-colors hover:border-brand hover:text-brand"

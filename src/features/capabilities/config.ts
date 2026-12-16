@@ -40,6 +40,16 @@ export const CAPABILITIES = [
     label: "Accounting",
     description: "View financial reporting and record payments on money requests and invoices.",
   },
+  {
+    key: "manage_cases",
+    label: "Investigations",
+    description: "Open, assign, and close cases in the investigations register.",
+  },
+  {
+    key: "view_kpi",
+    label: "Executive dashboard",
+    description: "See the KPI dashboard and the analytics behind each measure.",
+  },
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number]["key"];
