@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { Mail, Phone } from "lucide-react";
 import {
   FacebookIcon,
@@ -14,6 +13,7 @@ import {
   getSiteSettings,
 } from "@/features/content/queries";
 import { pick } from "@/features/content/types";
+import { ThemedLogo } from "@/features/seasonal/ThemedLogo";
 
 export async function Footer() {
   const locale = (await getLocale()) as Locale;
@@ -51,8 +51,7 @@ export async function Footer() {
         <div className="grid gap-12 lg:grid-cols-4">
           <div>
             <div className="inline-block rounded bg-white p-2">
-              <Image
-                src="/logo.png"
+              <ThemedLogo
                 alt={settings.orgName}
                 width={130}
                 height={52}

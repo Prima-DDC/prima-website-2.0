@@ -12,6 +12,8 @@ import { AuthHashHandler } from "@/features/auth/AuthHashHandler";
 import { Footer } from "@/features/site-layout/Footer";
 import { Header } from "@/features/site-layout/Header";
 import { Preloader } from "@/features/site-layout/Preloader";
+import { FallingLayer } from "@/features/seasonal/Decorations";
+import { getActiveTheme } from "@/features/seasonal/settings";
 import "../globals.css";
 
 const publicSans = Public_Sans({
@@ -32,12 +34,19 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
-export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.primaddc.com",
-  ),
-  manifest: "/manifest.webmanifest",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const theme = await getActiveTheme();
+  // Declared here rather than through app/icon.png, so the tab icon can
+  // follow the holiday dressing.
+  const icon = theme ? `/icon-${theme.key}.png` : "/icon.png";
+  return {
+    metadataBase: new URL(
+      process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.primaddc.com",
+    ),
+    manifest: "/manifest.webmanifest",
+    icons: { icon, apple: icon },
+  };
+}
 
 export default async function LocaleLayout({
   children,
@@ -50,9 +59,10 @@ export default async function LocaleLayout({
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
-  const [t, settings] = await Promise.all([
+  const [t, settings, theme] = await Promise.all([
     getTranslations({ locale, namespace: "loading" }),
     getSiteSettings(),
+    getActiveTheme(),
   ]);
 
   return (
@@ -65,7 +75,8 @@ export default async function LocaleLayout({
         <NextIntlClientProvider>
           <RegisterServiceWorker />
           <AuthHashHandler />
-          <Preloader note={t("preloader")} />
+          <Preloader note={t("preloader")} theme={theme?.key ?? null} />
+          {theme ? <FallingLayer theme={theme} /> : null}
           <Header />
           <main className="flex-1">{children}</main>
           <Footer />

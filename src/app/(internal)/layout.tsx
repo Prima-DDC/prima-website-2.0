@@ -19,6 +19,8 @@ export const metadata: Metadata = {
   title: "PRIMA Workspace",
   description: "PRIMA Due Diligence Consult internal workspace.",
   robots: { index: false, follow: false },
+  // The workspace keeps the plain mark; only the public site dresses up.
+  icons: { icon: "/icon.png", apple: "/icon.png" },
 };
 
 export default function InternalLayout({

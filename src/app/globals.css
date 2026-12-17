@@ -237,6 +237,165 @@ body {
   animation: var(--animate-grid-pan);
 }
 
+/* -------------------------------------------------------- holiday dress */
+@keyframes seasonal-drop {
+  from {
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(var(--drift, 0px), 112vh, 0) rotate(var(--spin, 0deg));
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.seasonal-piece {
+  position: absolute;
+  top: 0;
+  animation: seasonal-drop linear infinite;
+  will-change: transform;
+}
+
+/* Snow is tinted blue, because white flakes vanish against a white page. */
+.seasonal-piece--snow {
+  border-radius: 9999px;
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.9);
+}
+
+.seasonal-piece--confetti {
+  border-radius: 1px;
+}
+
+.seasonal-piece--petal {
+  border-radius: 50% 0 50% 0;
+}
+
+.seasonal-piece--star {
+  clip-path: polygon(
+    50% 0%,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+}
+
+.garland {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -13px;
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 14px;
+  pointer-events: none;
+}
+
+.garland::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #00492b, #018f55, #00492b);
+}
+
+.garland-piece {
+  position: relative;
+  width: 8px;
+  height: 11px;
+  margin-top: 4px;
+  border-radius: 42% 42% 50% 50% / 28% 28% 72% 72%;
+  animation: twinkle 2.6s ease-in-out infinite;
+}
+
+/* The little cap joining each piece to the wire. */
+.garland-piece::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 3px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 1px;
+  background: #0b3a26;
+}
+
+.garland-piece--low {
+  width: 12px;
+  height: 12px;
+  margin-top: 15px;
+  border-radius: 9999px;
+}
+
+.garland-piece--low::before {
+  top: -15px;
+  height: 15px;
+  width: 2px;
+}
+
+.garland--star .garland-piece {
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  clip-path: polygon(
+    50% 0%,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+}
+
+.garland--egg .garland-piece {
+  width: 10px;
+  height: 13px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+}
+
+.garland--lantern .garland-piece {
+  width: 10px;
+  height: 14px;
+  border-radius: 40% 40% 40% 40% / 30% 30% 30% 30%;
+}
+
+/* Bunting: triangles hanging level off the wire, as flags do. */
+.garland--flag {
+  bottom: -17px;
+}
+
+.garland--flag .garland-piece {
+  width: 14px;
+  height: 17px;
+  margin-top: 1px;
+  border-radius: 0;
+  animation: none;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.garland--flag .garland-piece::before {
+  content: none;
+}
+
 /* ------------------------------------------------------- reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -249,5 +408,10 @@ body {
   .reveal {
     opacity: 1;
     transform: none;
+  }
+  /* Falling decorations are the one thing with no still version worth
+     showing. */
+  .seasonal-fall {
+    display: none;
   }
 }

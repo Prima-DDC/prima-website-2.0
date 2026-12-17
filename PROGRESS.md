@@ -452,6 +452,28 @@ One defect worth recording: the amount and reference inputs are only rendered fo
 
 Verified: tsc, ESLint (0 warnings) and a clean production build, then 59 end-to-end checks against that build, driving real sign-ins and the real server action. The probe walks one invoice through part payment, refusal, full settlement and back to unpaid, checking the stored row and the rendered figures at each step on the document, the accounting register, the document list column, the receivables and revenue measures and the dashboard tile; it confirms a part payment at or above the total, a zero amount, an unapproved document and a document with no amount are all refused with the figures left alone; it confirms a member of staff is redirected away and cannot post the action; and it downloads the receivables report as PDF, Word and Excel. The three screens were also screenshotted and read, which is how the clipped Cash position link and the unlabelled amount and reference inputs were found and fixed. Everything the probe created was removed afterwards, confirmed by a sweep.
 
+## Phase 31 (2026-12-17): Holiday dressing for the public site, switched from the workspace (DONE)
+
+Rwanda was dressed for Christmas behind a server variable, which meant a redeploy to change it and nothing for any other holiday. Ghana now has the same dressing and four more, with the switch in the workspace instead of in the environment.
+
+Each dressing is falling decorations, a garland under the header, an ornament on the logo and a matching tab icon. Five of them cover every Ghanaian public holiday plus Christmas and New Year:
+
+- Christmas: snow, lights and a santa hat, 1 December to 6 January.
+- New Year: confetti and gold stars, 31 December to 2 January.
+- Easter: petals and painted eggs, Good Friday to Easter Monday, which moves, so the date is computed rather than written down.
+- Eid: lanterns and stars for Eid al-Fitr and Eid al-Adha, the day either side included. The lunar dates are published estimates, which the screen says plainly; a sighting a day out is handled by keeping the dressing up by hand.
+- Ghana national days: flag bunting and black stars on Independence Day, Constitution Day, Workers' Day, Founders' Day, Kwame Nkrumah Memorial Day and Farmers' Day (the first Friday of December, also computed).
+
+`/admin/appearance`, under the existing `manage_content` capability, carries the switch: follow the calendar, keep one dressing up whatever the date, or a plain site. Each holiday also has its own switch, so one can be skipped without affecting the rest. The screen names what is showing and why, and lists the next date for every holiday, which is how the date rules are checked without reading the code.
+
+- The themes are one table in `src/features/seasonal/themes.ts`: windows, colours, the shape of the falling pieces and the shape of the garland. Adding a holiday is an entry in that table.
+- Each ornament is a single drawing in `public/seasonal/<theme>.svg`, worn by the logo in the header, the footer and the preloader, and composed onto the tab icon by `scripts/build-seasonal-icons.mjs`. One drawing per theme rather than one per surface.
+- The setting lives in the `site_settings` table the CMS already uses, so there is no new table. Saving revalidates the public layout, because the public pages are cached and would otherwise keep the old dressing until their next refresh.
+- `src/app/icon.png` moved to `public/icon.png` so the tab icon can be declared in metadata and follow the season. The workspace pins the plain mark and is never dressed.
+- Falling pieces are positioned by a seeded formula rather than Math.random, so the server and the browser agree, and the whole layer is hidden under `prefers-reduced-motion`.
+
+Verified: tsc, ESLint (0 warnings) and a clean production build, then 51 end-to-end checks against that build. The probe clears the setting and confirms the calendar alone puts Christmas up in December with the festive icon while the workspace keeps the plain mark; signs in as an admin and reads the screen back, including the computed dates (Good Friday to Easter Monday 2027, the next Eid window, Constitution Day and New Year); confirms a member of staff is redirected away and cannot post the action; switches the dressing off and sees the site go plain; forces each of the five in turn and checks the ornament, the shape and number of falling pieces, the garland and the tab icon each time, fetching the icon and confirming it is a real PNG; switches Christmas off and watches December go plain; and confirms the other locales are dressed while the workspace is not. Every page was also screenshotted and inspected, one per dressing. The settings row and the probe accounts were removed afterwards.
+
 ## Remaining manual steps (need account access)
 
 1. Push to GitHub and import into Vercel; set env vars (see README) and deploy.
