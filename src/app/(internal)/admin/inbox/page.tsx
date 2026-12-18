@@ -1,4 +1,4 @@
-import { Archive, MailOpen } from "lucide-react";
+import { Archive, ArrowUpRight, MailOpen } from "lucide-react";
 import { requireCapability } from "@/features/capabilities/service";
 import { ConfirmButton } from "@/components/ConfirmDialog";
 import { updateSubmissionStatus } from "@/features/contact/admin-actions";
@@ -25,7 +25,9 @@ export default async function InboxPage({
   const supabase = await createSupabaseServerClient();
   let query = supabase
     .from("contact_submissions")
-    .select("id, name, email, phone, service_interest, message, locale, status, created_at")
+    .select(
+      "id, name, email, phone, service_interest, message, locale, status, created_at, iims_enquiry_id, iims_enquiry_ref",
+    )
     .neq("status", "archived")
     .order("created_at", { ascending: false })
     .limit(100);
@@ -40,7 +42,9 @@ export default async function InboxPage({
     <div className="mx-auto max-w-4xl">
       <h1 className="text-2xl font-bold text-navy">Enquiry inbox</h1>
       <p className="mt-1 text-sm text-slate-body">
-        Confidential enquiries submitted through the public contact form.
+        Confidential enquiries submitted through the public contact form. An
+        enquiry taken up in the PDDC IIMS is marked with its PDDC reference, so
+        nobody works it twice.
       </p>
 
       {hasAny ? (
@@ -78,11 +82,22 @@ export default async function InboxPage({
                     {s.locale.toUpperCase()}
                   </p>
                 </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLES[s.status]}`}
-                >
-                  {s.status}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {s.iims_enquiry_ref ? (
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full bg-navy/5 px-3 py-1 text-xs font-semibold text-navy"
+                      title="Taken up as an enquiry in the PDDC IIMS"
+                    >
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                      <span className="font-mono">{s.iims_enquiry_ref}</span>
+                    </span>
+                  ) : null}
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLES[s.status]}`}
+                  >
+                    {s.status}
+                  </span>
+                </div>
               </summary>
               <div className="border-t border-line px-6 py-4">
                 {s.phone ? (

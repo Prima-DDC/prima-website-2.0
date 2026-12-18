@@ -7,9 +7,10 @@ import { deleteCase } from "@/features/cases/actions";
 import { CaseForm } from "@/features/cases/CaseForm";
 import { CaseOriginBadge } from "@/features/cases/CaseOriginBadge";
 import { CaseStatusPill } from "@/features/cases/CaseStatusPill";
+import { CaseTasksPanel } from "@/features/cases/CaseTasksPanel";
 import { caseBucket, isMirrored, turnaroundDays } from "@/features/cases/config";
 import { MirroredCasePanel } from "@/features/cases/MirroredCasePanel";
-import { getCase, listOfficers } from "@/features/cases/queries";
+import { getCase, listCaseTasks, listOfficers } from "@/features/cases/queries";
 
 export default async function CaseDetailPage({
   params,
@@ -22,7 +23,13 @@ export default async function CaseDetailPage({
   if (!item) notFound();
 
   const mirrored = isMirrored(item);
-  const officers = mirrored ? [] : await listOfficers();
+  // Only a mirrored case has tasks: a case opened on this register is not an
+  // investigation in the IIMS yet, so there is nothing to show and no query to
+  // spend on finding that out.
+  const [officers, tasks] = await Promise.all([
+    mirrored ? Promise.resolve([]) : listOfficers(),
+    mirrored ? listCaseTasks(item.id) : Promise.resolve([]),
+  ]);
   const turnaround = turnaroundDays(item);
 
   return (
@@ -54,8 +61,9 @@ export default async function CaseDetailPage({
       ) : null}
 
       {mirrored ? (
-        <div className="mt-8">
+        <div className="mt-8 space-y-6">
           <MirroredCasePanel c={item} />
+          <CaseTasksPanel tasks={tasks} />
         </div>
       ) : (
         <>

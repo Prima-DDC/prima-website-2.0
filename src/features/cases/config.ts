@@ -143,3 +143,44 @@ export const CASE_BUCKET_LABELS: Record<CaseBucket, string> = {
   completed: "Completed",
   overdue: "Overdue",
 };
+
+/**
+ * The task statuses and priorities the PDDC IIMS uses, spelled for a reader.
+ *
+ * The mirror carries the IIMS's own values rather than mapping them to
+ * something coarser, because a task has no four-state summary worth inventing
+ * and "Blocked" is exactly the word an officer needs to see. Anything not
+ * listed is shown as it arrives, so a new IIMS status reads sensibly here
+ * before anybody gets round to naming it.
+ */
+export const TASK_STATUS_LABELS: Record<string, string> = {
+  not_started: "Not started",
+  in_progress: "In progress",
+  blocked: "Blocked",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+export const TASK_PRIORITY_LABELS: Record<string, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  urgent: "Urgent",
+};
+
+export function taskStatusLabel(status: string): string {
+  return TASK_STATUS_LABELS[status] ?? status.replace(/_/g, " ");
+}
+
+export function taskPriorityLabel(priority: string): string {
+  return TASK_PRIORITY_LABELS[priority] ?? priority;
+}
+
+/** A task nobody has finished and whose due date has passed. */
+export function isTaskOverdue(
+  t: { status: string; dueOn: string | null },
+  today = new Date(),
+): boolean {
+  if (!t.dueOn || t.status === "completed" || t.status === "cancelled") return false;
+  return t.dueOn < today.toISOString().slice(0, 10);
+}

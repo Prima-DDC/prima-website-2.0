@@ -12,6 +12,25 @@ interface Notification {
   link: string | null;
   read: boolean;
   created_at: string;
+  /** Set when the PDDC IIMS raised it and mirrored it here. */
+  iims_notification_id: string | null;
+}
+
+const SELECT = "id, title, body, link, read, created_at, iims_notification_id";
+
+/**
+ * Where clicking a notification should take somebody.
+ *
+ * A mirrored one carries an IIMS path, which does not exist on this site, so it
+ * resolves against the IIMS instead and opens there. Without NEXT_PUBLIC_IIMS_URL
+ * configured there is nowhere to send them, and the row stays readable but
+ * inert rather than pushing a route that would 404.
+ */
+function destination(item: Notification): { href: string; external: boolean } | null {
+  if (!item.link) return null;
+  if (!item.iims_notification_id) return { href: item.link, external: false };
+  const base = process.env.NEXT_PUBLIC_IIMS_URL?.replace(/\/$/, "");
+  return base ? { href: `${base}${item.link}`, external: true } : null;
 }
 
 /** In-app notification bell: unread badge, animated dropdown, mark-as-read. */
@@ -26,7 +45,7 @@ export function NotificationsBell() {
     const supabase = createSupabaseBrowserClient();
     const { data } = await supabase
       .from("notifications")
-      .select("id, title, body, link, read, created_at")
+      .select(SELECT)
       .order("created_at", { ascending: false })
       .limit(15);
     if (data) setItems(data);
@@ -38,7 +57,7 @@ export function NotificationsBell() {
     const fetchItems = () =>
       supabase
         .from("notifications")
-        .select("id, title, body, link, read, created_at")
+        .select(SELECT)
         .order("created_at", { ascending: false })
         .limit(15)
         .then(({ data }) => {
@@ -85,7 +104,11 @@ export function NotificationsBell() {
       );
     }
     setOpen(false);
-    if (item.link) router.push(item.link);
+
+    const to = destination(item);
+    if (!to) return;
+    if (to.external) window.open(to.href, "_blank", "noopener");
+    else router.push(to.href);
   };
 
   return (
@@ -146,6 +169,11 @@ export function NotificationsBell() {
                     )}
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-navy">{item.title}</p>
+                      {item.iims_notification_id ? (
+                        <span className="mt-0.5 inline-block rounded bg-navy/5 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-navy">
+                          PDDC IIMS
+                        </span>
+                      ) : null}
                       <p className="mt-0.5 line-clamp-2 text-xs text-slate-body">{item.body}</p>
                       <p className="mt-1 text-[10px] uppercase tracking-wide text-slate-body/60">
                         {new Date(item.created_at).toLocaleString("en-GB")}

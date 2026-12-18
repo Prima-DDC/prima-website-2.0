@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { requireAnyCapability } from "@/features/capabilities/service";
+import { MyTasksPanel } from "@/features/cases/CaseTasksPanel";
+import { listTasksForPerson } from "@/features/cases/queries";
 import { KpiTile } from "@/features/dashboard/KpiTile";
 import { getDashboardSummary } from "@/features/dashboard/queries";
 import { formatMoney } from "@/features/ops/config";
@@ -22,7 +24,7 @@ export default async function AdminDashboard() {
   const can = (c: string) => capabilities.includes(c as never);
   const supabase = await createSupabaseServerClient();
 
-  const [summary, submissions, blocks, users, ops, recent] = await Promise.all([
+  const [summary, submissions, blocks, users, ops, recent, myTasks] = await Promise.all([
     can("view_kpi") ? getDashboardSummary() : Promise.resolve(null),
     can("manage_inbox")
       ? supabase.from("contact_submissions").select("id", { count: "exact", head: true }).eq("status", "new")
@@ -43,6 +45,9 @@ export default async function AdminDashboard() {
           .order("created_at", { ascending: false })
           .limit(5)
       : Promise.resolve({ data: [] as Array<Record<string, string>> }),
+    // Not gated on a capability: being handed work in the PDDC IIMS is reason
+    // enough to be told about it here, whoever you are.
+    listTasksForPerson(profile.id),
   ]);
 
   const cards = [
@@ -123,6 +128,10 @@ export default async function AdminDashboard() {
           )}
         </div>
       ) : null}
+
+      <div className="mt-8">
+        <MyTasksPanel tasks={myTasks} />
+      </div>
     </div>
   );
 }

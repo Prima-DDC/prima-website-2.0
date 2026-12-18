@@ -474,6 +474,26 @@ Each dressing is falling decorations, a garland under the header, an ornament on
 
 Verified: tsc, ESLint (0 warnings) and a clean production build, then 51 end-to-end checks against that build. The probe clears the setting and confirms the calendar alone puts Christmas up in December with the festive icon while the workspace keeps the plain mark; signs in as an admin and reads the screen back, including the computed dates (Good Friday to Easter Monday 2027, the next Eid window, Constitution Day and New Year); confirms a member of staff is redirected away and cannot post the action; switches the dressing off and sees the site go plain; forces each of the five in turn and checks the ornament, the shape and number of falling pieces, the garland and the tab icon each time, fetching the icon and confirming it is a real PNG; switches Christmas off and watches December go plain; and confirms the other locales are dressed while the workspace is not. Every page was also screenshotted and inspected, one per dressing. The settings row and the probe accounts were removed afterwards.
 
+## Phase 32 (2026-12-18): One view of the work, shared with the PDDC IIMS (DONE)
+
+This site and the PDDC investigation platform run on one Postgres but owned no data in common, so the same work was recorded twice and the two screens could disagree in a meeting. They now share four things.
+
+**Cases.** Every investigation in the IIMS appears in the register at `/admin/cases`, marked with its PDDC reference, and is read-only here: the detail page replaces the form with a panel that explains where to edit it. A case opened here appears in the IIMS as an inbox entry that an investigator adopts under a client and an engagement, after which the two rows are one. An adopted case keeps the PRIMA-CS number people have quoted and gains the PDDC reference beside it.
+
+**Tasks.** The work items on a mirrored investigation show on the case page and, for whoever they are assigned to, on the dashboard. Read-only, and `public.case_tasks` carries select policies and nothing else, so nothing here can write one even by mistake.
+
+**The contact form.** A message sent through the public form is offered to the IIMS as an enquiry to take up. The inbox at `/admin/inbox` then shows the PDDC reference beside it, so nobody works it twice. The message stays this site's record and its own triage status is never touched from the other side.
+
+**Notifications.** An alert raised in the IIMS reaches the bell here, marked PDDC IIMS, and opens in the IIMS when clicked. `public.notifications` is own-row only, so a mirrored alert is readable by exactly the person it was addressed to and by nobody else; that property is what makes this safe, and it must not be relaxed.
+
+How it works: the IIMS pushes a projection through narrow SECURITY DEFINER functions it owns and that its application role may only execute. Nothing on this site reads the IIMS's schemas, and the IIMS holds no privilege on `public` beyond reading `profiles`. The columns and the mirror table are created here, by the owner of `public`, in migrations `0023_iims_bridge.sql` and `0024_iims_bridge_tasks_and_inbox.sql`; the IIMS migrations that write them check they exist first and fail with the instruction rather than with a missing-column error.
+
+What crosses is the register fields only. A case classified above CONFIDENTIAL, and any task on it, crosses without its title, marked withheld, so the dashboard can count it and say it exists without putting a restricted subject where this site's keys can reach it. Evidence, intelligence, findings, sources and report text never cross in any form.
+
+`NEXT_PUBLIC_IIMS_URL` is optional. Without it the register and the bell still work; they simply offer no link across.
+
+Verified: tsc, ESLint (0 warnings) and a clean production build, plus a functional probe of all four spans against live data inside a rolled-back transaction (37 assertions), and 27 integration tests and a set of end-to-end checks on the IIMS side.
+
 ## Remaining manual steps (need account access)
 
 1. Push to GitHub and import into Vercel; set env vars (see README) and deploy.

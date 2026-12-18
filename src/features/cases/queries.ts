@@ -121,3 +121,79 @@ export async function listOfficers(): Promise<CaseOfficer[]> {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/**
+ * The work items on a mirrored investigation.
+ *
+ * Read-only on this side: public.case_tasks has a select policy and no other,
+ * so the website cannot create or edit one even by mistake. Tasks are run in
+ * the PDDC IIMS, which pushes them here.
+ */
+export interface CaseTaskRow {
+  id: string;
+  ref: string;
+  /** Null when the case is classified above CONFIDENTIAL. */
+  title: string | null;
+  assignedToName: string | null;
+  status: string;
+  priority: string;
+  dueOn: string | null;
+  detailWithheld: boolean;
+  /** The register case it belongs to, for a list that spans several. */
+  caseNumber: string;
+  iimsCaseId: string | null;
+}
+
+const TASK_SELECT =
+  "iims_task_id, task_ref, title, status, priority, due_date, detail_withheld, profiles:assigned_to (full_name, first_name, last_name, email), cases:case_id (case_number, iims_case_id)";
+
+type DbTask = {
+  iims_task_id: string;
+  task_ref: string;
+  title: string | null;
+  status: string;
+  priority: string;
+  due_date: string | null;
+  detail_withheld: boolean;
+  profiles: DbCase["profiles"];
+  cases: { case_number: string; iims_case_id: string | null } | null;
+};
+
+function toTask(d: DbTask): CaseTaskRow {
+  return {
+    id: d.iims_task_id,
+    ref: d.task_ref,
+    title: d.title,
+    assignedToName: personName(d.profiles),
+    status: d.status,
+    priority: d.priority,
+    dueOn: d.due_date,
+    detailWithheld: d.detail_withheld,
+    caseNumber: d.cases?.case_number ?? "",
+    iimsCaseId: d.cases?.iims_case_id ?? null,
+  };
+}
+
+/** Tasks on one case, the ones still open first. */
+export async function listCaseTasks(caseId: string): Promise<CaseTaskRow[]> {
+  const db = createSupabaseAdminClient();
+  const { data } = await db
+    .from("case_tasks")
+    .select(TASK_SELECT)
+    .eq("case_id", caseId)
+    .order("due_date", { ascending: true, nullsFirst: false });
+  return (data as unknown as DbTask[] | null)?.map(toTask) ?? [];
+}
+
+/** Open tasks assigned to one person, for their own dashboard. */
+export async function listTasksForPerson(userId: string): Promise<CaseTaskRow[]> {
+  const db = createSupabaseAdminClient();
+  const { data } = await db
+    .from("case_tasks")
+    .select(TASK_SELECT)
+    .eq("assigned_to", userId)
+    .not("status", "in", "(completed,cancelled)")
+    .order("due_date", { ascending: true, nullsFirst: false })
+    .limit(20);
+  return (data as unknown as DbTask[] | null)?.map(toTask) ?? [];
+}
