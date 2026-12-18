@@ -5,8 +5,10 @@ import { ConfirmButton } from "@/components/ConfirmDialog";
 import { requireCapability } from "@/features/capabilities/service";
 import { deleteCase } from "@/features/cases/actions";
 import { CaseForm } from "@/features/cases/CaseForm";
+import { CaseOriginBadge } from "@/features/cases/CaseOriginBadge";
 import { CaseStatusPill } from "@/features/cases/CaseStatusPill";
-import { caseBucket, turnaroundDays } from "@/features/cases/config";
+import { caseBucket, isMirrored, turnaroundDays } from "@/features/cases/config";
+import { MirroredCasePanel } from "@/features/cases/MirroredCasePanel";
 import { getCase, listOfficers } from "@/features/cases/queries";
 
 export default async function CaseDetailPage({
@@ -16,9 +18,11 @@ export default async function CaseDetailPage({
 }) {
   await requireCapability("manage_cases");
   const { id } = await params;
-  const [item, officers] = await Promise.all([getCase(id), listOfficers()]);
+  const item = await getCase(id);
   if (!item) notFound();
 
+  const mirrored = isMirrored(item);
+  const officers = mirrored ? [] : await listOfficers();
   const turnaround = turnaroundDays(item);
 
   return (
@@ -37,6 +41,7 @@ export default async function CaseDetailPage({
           <p className="mt-1 text-sm text-slate-body">
             {item.title} for {item.clientName}
           </p>
+          <CaseOriginBadge c={item} />
         </div>
         <CaseStatusPill bucket={caseBucket(item)} />
       </div>
@@ -48,26 +53,34 @@ export default async function CaseDetailPage({
         </p>
       ) : null}
 
-      <div className="mt-8">
-        <CaseForm officers={officers} current={item} />
-      </div>
+      {mirrored ? (
+        <div className="mt-8">
+          <MirroredCasePanel c={item} />
+        </div>
+      ) : (
+        <>
+          <div className="mt-8">
+            <CaseForm officers={officers} current={item} />
+          </div>
 
-      <form action={deleteCase} className="mt-6">
-        <input type="hidden" name="id" value={item.id} />
-        <ConfirmButton
-          dialog={{
-            tone: "danger",
-            title: `Delete ${item.caseNumber}?`,
-            message:
-              "The case is removed from the register and from every KPI figure. This cannot be undone.",
-            confirmLabel: "Delete case",
-          }}
-          className="inline-flex items-center gap-2 rounded border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50"
-        >
-          <Trash2 className="h-4 w-4" aria-hidden />
-          Delete case
-        </ConfirmButton>
-      </form>
+          <form action={deleteCase} className="mt-6">
+            <input type="hidden" name="id" value={item.id} />
+            <ConfirmButton
+              dialog={{
+                tone: "danger",
+                title: `Delete ${item.caseNumber}?`,
+                message:
+                  "The case is removed from the register and from every KPI figure. This cannot be undone.",
+                confirmLabel: "Delete case",
+              }}
+              className="inline-flex items-center gap-2 rounded border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+              Delete case
+            </ConfirmButton>
+          </form>
+        </>
+      )}
     </div>
   );
 }

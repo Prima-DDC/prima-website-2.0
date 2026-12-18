@@ -35,6 +35,17 @@ export const CASE_TYPES = [
   "Other",
 ] as const;
 
+/**
+ * Which system a case belongs to.
+ *
+ * "website" cases are opened and edited here. "iims" cases are investigations
+ * run in the PDDC IIMS and mirrored into this register by the bridge, so the
+ * CEO dashboard counts the firm's whole caseload rather than half of it. A
+ * mirrored case is read-only here: the database refuses to change it, and the
+ * screens say where it is edited instead.
+ */
+export type CaseSource = "website" | "iims";
+
 export interface CaseRow {
   id: string;
   caseNumber: string;
@@ -50,6 +61,43 @@ export interface CaseRow {
   completedOn: string | null;
   summary: string | null;
   createdAt: string;
+  source: CaseSource;
+  /** The IIMS case this mirrors, for deep links. Null for website cases. */
+  iimsCaseId: string | null;
+  /** The PDDC reference, for example PDDC-2026-000114. */
+  iimsCaseRef: string | null;
+  /** The real IIMS lifecycle stage, which is finer than the four statuses. */
+  iimsStage: string | null;
+  iimsClassification: string | null;
+  /**
+   * The IIMS case is classified above Confidential, so its title and client
+   * did not cross. It is counted here, not described here.
+   */
+  detailWithheld: boolean;
+  syncedAt: string | null;
+}
+
+/** A case run in the IIMS and mirrored here. It cannot be edited on this side. */
+export function isMirrored(c: Pick<CaseRow, "source">): boolean {
+  return c.source === "iims";
+}
+
+export const CASE_SOURCE_LABELS: Record<CaseSource, string> = {
+  website: "This register",
+  iims: "PDDC IIMS",
+};
+
+/**
+ * A link to the case in the IIMS, when one is configured.
+ *
+ * The IIMS runs on its own domain, so the base URL is configuration rather
+ * than something this app can derive. Without it the register still works; it
+ * simply does not offer the link.
+ */
+export function iimsCaseUrl(c: Pick<CaseRow, "iimsCaseId">): string | null {
+  const base = process.env.NEXT_PUBLIC_IIMS_URL?.replace(/\/$/, "");
+  if (!base || !c.iimsCaseId) return null;
+  return `${base}/cases/${c.iimsCaseId}`;
 }
 
 /** A case still open past its due date. Completed cases are never overdue. */

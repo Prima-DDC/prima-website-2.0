@@ -70,6 +70,24 @@ function completionDate(status: string, existing: string | null): string | null 
   return existing ?? new Date().toISOString().slice(0, 10);
 }
 
+/**
+ * A case run in the PDDC IIMS is mirrored into this register and is edited
+ * there, not here.
+ *
+ * The database refuses the write too, by trigger, which is what actually
+ * guarantees the two cannot diverge. This exists so the person reading the
+ * screen gets a sentence telling them where to go instead of a constraint
+ * name.
+ */
+const MIRRORED_CASE_IS_READ_ONLY =
+  "This case is run in the PDDC IIMS. Open it there to change it; this register mirrors it.";
+
+async function isMirroredCase(id: string): Promise<boolean> {
+  const db = createSupabaseAdminClient();
+  const { data } = await db.from("cases").select("source").eq("id", id).maybeSingle();
+  return data?.source === "iims";
+}
+
 export async function createCase(
   _prev: CaseState,
   formData: FormData,
@@ -121,6 +139,7 @@ export async function updateCase(
   const acting = await requireCapability("manage_cases");
   const id = z.string().uuid().safeParse(formData.get("id"));
   if (!id.success) return { error: "Unknown case." };
+  if (await isMirroredCase(id.data)) return { error: MIRRORED_CASE_IS_READ_ONLY };
   const parsed = readForm(formData);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check the case details." };
@@ -172,6 +191,9 @@ export async function deleteCase(formData: FormData): Promise<void> {
   await requireCapability("manage_cases");
   const id = z.string().uuid().safeParse(formData.get("id"));
   if (!id.success) return;
+  // A mirrored case is removed by closing it in the IIMS, which withdraws it
+  // from this register. Deleting it here would be undone by the next sync.
+  if (await isMirroredCase(id.data)) redirect(`/admin/cases/${id.data}`);
   const db = createSupabaseAdminClient();
   await db.from("cases").delete().eq("id", id.data);
   revalidatePath("/admin/cases");

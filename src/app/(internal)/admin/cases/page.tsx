@@ -1,6 +1,7 @@
 import { FolderPlus } from "lucide-react";
 import Link from "next/link";
 import { requireCapability } from "@/features/capabilities/service";
+import { CaseOriginBadge } from "@/features/cases/CaseOriginBadge";
 import { CaseStatusPill } from "@/features/cases/CaseStatusPill";
 import {
   CASE_STATUSES,
@@ -25,6 +26,7 @@ export default async function CasesPage({
       assignedTo: sp.officer,
       caseType: sp.type,
       q: sp.q,
+      source: sp.source,
     }),
     listOfficers(),
   ]);
@@ -35,8 +37,9 @@ export default async function CasesPage({
         <div>
           <h1 className="text-2xl font-bold text-navy">Investigations</h1>
           <p className="mt-1 text-sm text-slate-body">
-            The case register behind the Investigations KPI. A case still open
-            past its due date is reported as overdue.
+            Every case the firm is running: those opened here, and the
+            investigations run in the PDDC IIMS, which this register mirrors. A
+            case still open past its due date is reported as overdue.
           </p>
         </div>
         <Link
@@ -51,8 +54,13 @@ export default async function CasesPage({
       <ListToolbar
         action="/admin/cases"
         q={sp.q}
-        placeholder="Search case number, title or client"
+        placeholder="Search case number, PDDC reference, title or client"
       >
+        <select name="source" defaultValue={sp.source ?? ""} className={filterSelectClass}>
+          <option value="">Both systems</option>
+          <option value="website">Opened here</option>
+          <option value="iims">PDDC IIMS</option>
+        </select>
         <select name="status" defaultValue={sp.status ?? ""} className={filterSelectClass}>
           <option value="">All statuses</option>
           {CASE_STATUSES.map((s) => (
@@ -105,6 +113,7 @@ export default async function CasesPage({
                       {c.caseNumber}
                     </Link>
                     <p className="text-xs text-slate-body">{c.title}</p>
+                    <CaseOriginBadge c={c} />
                   </td>
                   <td className="px-4 py-3 text-slate-body">{c.clientName}</td>
                   <td className="px-4 py-3 text-slate-body">
@@ -121,6 +130,9 @@ export default async function CasesPage({
                   </td>
                   <td className="px-4 py-3">
                     <CaseStatusPill bucket={bucket} />
+                    {c.iimsStage ? (
+                      <span className="mt-1 block text-xs text-slate-body">{c.iimsStage}</span>
+                    ) : null}
                   </td>
                 </tr>
               );

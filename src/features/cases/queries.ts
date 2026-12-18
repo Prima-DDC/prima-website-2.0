@@ -1,9 +1,9 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import type { CasePriority, CaseRow, CaseStatus } from "./config";
+import type { CasePriority, CaseRow, CaseSource, CaseStatus } from "./config";
 
 const SELECT =
-  "id, case_number, title, client_name, case_type, status, priority, assigned_to, opened_on, due_on, completed_on, summary, created_at, profiles:assigned_to (full_name, first_name, last_name, email)";
+  "id, case_number, title, client_name, case_type, status, priority, assigned_to, opened_on, due_on, completed_on, summary, created_at, source, iims_case_id, iims_case_ref, iims_stage, iims_classification, iims_detail_withheld, synced_at, profiles:assigned_to (full_name, first_name, last_name, email)";
 
 type DbCase = {
   id: string;
@@ -19,6 +19,13 @@ type DbCase = {
   completed_on: string | null;
   summary: string | null;
   created_at: string;
+  source: string;
+  iims_case_id: string | null;
+  iims_case_ref: string | null;
+  iims_stage: string | null;
+  iims_classification: string | null;
+  iims_detail_withheld: boolean;
+  synced_at: string | null;
   profiles: {
     full_name: string | null;
     first_name: string | null;
@@ -49,6 +56,13 @@ function toRow(d: DbCase): CaseRow {
     completedOn: d.completed_on,
     summary: d.summary,
     createdAt: d.created_at,
+    source: d.source as CaseSource,
+    iimsCaseId: d.iims_case_id,
+    iimsCaseRef: d.iims_case_ref,
+    iimsStage: d.iims_stage,
+    iimsClassification: d.iims_classification,
+    detailWithheld: d.iims_detail_withheld,
+    syncedAt: d.synced_at,
   };
 }
 
@@ -57,6 +71,8 @@ export interface CaseFilters {
   assignedTo?: string;
   caseType?: string;
   q?: string;
+  /** Limit to cases from one system. Omitted, the register shows both. */
+  source?: string;
 }
 
 /** Every case, newest first. Admin client: callers gate on a capability. */
@@ -66,9 +82,12 @@ export async function listCases(f: CaseFilters = {}): Promise<CaseRow[]> {
   if (f.status) q = q.eq("status", f.status);
   if (f.assignedTo) q = q.eq("assigned_to", f.assignedTo);
   if (f.caseType) q = q.eq("case_type", f.caseType);
+  if (f.source) q = q.eq("source", f.source);
   if (f.q) {
     const term = `%${f.q.replace(/[%,]/g, "")}%`;
-    q = q.or(`title.ilike.${term},client_name.ilike.${term},case_number.ilike.${term}`);
+    q = q.or(
+      `title.ilike.${term},client_name.ilike.${term},case_number.ilike.${term},iims_case_ref.ilike.${term}`,
+    );
   }
   const { data } = await q;
   return (data as unknown as DbCase[] | null)?.map(toRow) ?? [];
